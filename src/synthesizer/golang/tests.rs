@@ -640,3 +640,35 @@ fn test_special_characters_in_template_strings() {
         assert!(code.contains(expected), "missing {expected:?} in:\n{code}");
     }
 }
+
+const MULTI_WORD_SERVICE_TEMPLATE: &str = r#"{
+    "Resources": {
+        "Alarm": {
+            "Type": "AWS::CloudWatch::Alarm",
+            "Properties": {
+                "ComparisonOperator": "GreaterThanThreshold",
+                "EvaluationPeriods": 1,
+                "Threshold": 1
+            }
+        }
+    }
+}"#;
+
+#[test]
+fn test_multi_word_service_uses_import_alias() {
+    let cfn: CloudformationParseTree = serde_json::from_str(MULTI_WORD_SERVICE_TEMPLATE).unwrap();
+    let ir = CloudformationProgramIr::from(cfn, Schema::builtin()).unwrap();
+
+    let mut output = Vec::new();
+    ir.synthesize("go", &mut output, "TestStack", ClassType::Stack)
+        .unwrap();
+    let code = String::from_utf8(output).unwrap();
+
+    for expected in [
+        r#"cloudwatch "github.com/aws/aws-cdk-go/awscdk/v2/awscloudwatch""#,
+        "cloudwatch.NewCfnAlarm(",
+        "&cloudwatch.CfnAlarmProps{",
+    ] {
+        assert!(code.contains(expected), "missing {expected:?} in:\n{code}");
+    }
+}

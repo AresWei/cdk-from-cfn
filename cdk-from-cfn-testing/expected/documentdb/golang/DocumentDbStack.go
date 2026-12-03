@@ -37,10 +37,10 @@ func NewDocumentDbStack(scope constructs.Construct, id string, props *DocumentDb
 	}
 	stack := cdk.NewStack(scope, &id, &sprops)
 
-	dbCluster := doc_db.NewCfnDBCluster(
+	dbCluster := docdb.NewCfnDBCluster(
 		stack,
 		jsii.String("DBCluster"),
-		&doc_db.CfnDBClusterProps{
+		&docdb.CfnDBClusterProps{
 			DbClusterIdentifier: props.DbClusterName,
 			MasterUsername: props.MasterUser,
 			MasterUserPassword: props.MasterPassword,
@@ -48,10 +48,10 @@ func NewDocumentDbStack(scope constructs.Construct, id string, props *DocumentDb
 		},
 	)
 
-	doc_db.NewCfnDBInstance(
+	docdb.NewCfnDBInstance(
 		stack,
 		jsii.String("DBInstance"),
-		&doc_db.CfnDBInstanceProps{
+		&docdb.CfnDBInstanceProps{
 			DbClusterIdentifier: dbCluster.Ref(),
 			DbInstanceIdentifier: props.DbInstanceName,
 			DbInstanceClass: props.DbInstanceClass,

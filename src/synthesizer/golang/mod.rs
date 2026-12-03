@@ -16,7 +16,7 @@ use crate::Error;
 use std::borrow::Cow;
 use std::io;
 use std::rc::Rc;
-use voca_rs::case::{camel_case, pascal_case, snake_case};
+use voca_rs::case::{camel_case, pascal_case};
 
 use super::{ClassType, Synthesizer};
 
@@ -803,10 +803,10 @@ impl ImportInstruction {
 
         Ok(format!(
             "{} \"{}\"",
-            self.service
-                .as_ref()
-                .unwrap_or(&"cdk".to_string())
-                .to_lowercase(),
+            golang_identifier(
+                self.service.as_deref().unwrap_or("cdk"),
+                IdentifierKind::ModuleName
+            ),
             parts.join("/")
         ))
     }
@@ -1267,7 +1267,8 @@ enum IdentifierKind {
     Exported,
     /// The identifier is unexported. It'll be named using camelCase.
     Unexported,
-    /// The identifier is a module symbol. It'll be named using snake_case.
+    /// The identifier is a package name. It'll be all lowercase, like the
+    /// alias the package is imported under.
     ModuleName,
 }
 
@@ -1277,7 +1278,7 @@ fn golang_identifier(text: &str, kind: IdentifierKind) -> String {
     let text_string = text.replace('.', "");
     match kind {
         IdentifierKind::Exported => pascal_case(&text_string),
-        IdentifierKind::ModuleName => snake_case(&text_string),
+        IdentifierKind::ModuleName => text_string.to_lowercase(),
         IdentifierKind::Unexported => camel_case(&text_string),
     }
 }

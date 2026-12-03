@@ -32,10 +32,10 @@ type DocumentDbConstruct struct {
 func NewDocumentDbConstruct(scope constructs.Construct, id string, props *DocumentDbConstructProps) *DocumentDbConstruct {
 	construct := constructs.NewConstruct(scope, &id)
 
-	dbCluster := doc_db.NewCfnDBCluster(
+	dbCluster := docdb.NewCfnDBCluster(
 		construct,
 		jsii.String("DBCluster"),
-		&doc_db.CfnDBClusterProps{
+		&docdb.CfnDBClusterProps{
 			DbClusterIdentifier: props.DbClusterName,
 			MasterUsername: props.MasterUser,
 			MasterUserPassword: props.MasterPassword,
@@ -43,10 +43,10 @@ func NewDocumentDbConstruct(scope constructs.Construct, id string, props *Docume
 		},
 	)
 
-	doc_db.NewCfnDBInstance(
+	docdb.NewCfnDBInstance(
 		construct,
 		jsii.String("DBInstance"),
-		&doc_db.CfnDBInstanceProps{
+		&docdb.CfnDBInstanceProps{
 			DbClusterIdentifier: dbCluster.Ref(),
 			DbInstanceIdentifier: props.DbInstanceName,
 			DbInstanceClass: props.DbInstanceClass,

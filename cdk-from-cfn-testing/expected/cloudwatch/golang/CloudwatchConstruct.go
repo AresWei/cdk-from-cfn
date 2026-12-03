@@ -21,10 +21,10 @@ type CloudwatchConstruct struct {
 func NewCloudwatchConstruct(scope constructs.Construct, id string, props *CloudwatchConstructProps) *CloudwatchConstruct {
 	construct := constructs.NewConstruct(scope, &id)
 
-	cloud_watch.NewCfnAlarm(
+	cloudwatch.NewCfnAlarm(
 		construct,
 		jsii.String("MyApi5xxErrorsAlarm"),
-		&cloud_watch.CfnAlarmProps{
+		&cloudwatch.CfnAlarmProps{
 			AlarmDescription: jsii.String("Example alarm"),
 			Namespace: jsii.String("AWS/ApiGateway"),
 			Dimensions: &[]interface{}{

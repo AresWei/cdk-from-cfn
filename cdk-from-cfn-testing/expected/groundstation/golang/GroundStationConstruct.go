@@ -183,10 +183,10 @@ func NewGroundStationConstruct(scope constructs.Construct, id string, props *Gro
 		},
 	)
 
-	snppJpssDownlinkDemodDecodeAntennaConfig := ground_station.NewCfnConfig(
+	snppJpssDownlinkDemodDecodeAntennaConfig := groundstation.NewCfnConfig(
 		construct,
 		jsii.String("SnppJpssDownlinkDemodDecodeAntennaConfig"),
-		&ground_station.CfnConfigProps{
+		&groundstation.CfnConfigProps{
 			Name: jsii.String("JPSS1 Downlink Demod Decode Antenna Config"),
 			ConfigData: &ConfigDataProperty{
 				AntennaDownlinkDemodDecodeConfig: &AntennaDownlinkDemodDecodeConfigProperty{
@@ -212,10 +212,10 @@ func NewGroundStationConstruct(scope constructs.Construct, id string, props *Gro
 		},
 	)
 
-	trackingConfig := ground_station.NewCfnConfig(
+	trackingConfig := groundstation.NewCfnConfig(
 		construct,
 		jsii.String("TrackingConfig"),
-		&ground_station.CfnConfigProps{
+		&groundstation.CfnConfigProps{
 			Name: jsii.String("JPSS1 Tracking Config"),
 			ConfigData: &ConfigDataProperty{
 				TrackingConfig: &TrackingConfigProperty{
@@ -480,10 +480,10 @@ func NewGroundStationConstruct(scope constructs.Construct, id string, props *Gro
 		},
 	)
 
-	s3RecordingConfig := ground_station.NewCfnConfig(
+	s3RecordingConfig := groundstation.NewCfnConfig(
 		construct,
 		jsii.String("S3RecordingConfig"),
-		&ground_station.CfnConfigProps{
+		&groundstation.CfnConfigProps{
 			Name: jsii.String("JPSS1 Recording Config"),
 			ConfigData: &ConfigDataProperty{
 				S3RecordingConfig: &S3RecordingConfigProperty{
@@ -567,10 +567,10 @@ func NewGroundStationConstruct(scope constructs.Construct, id string, props *Gro
 		},
 	)
 
-	ground_station.NewCfnMissionProfile(
+	groundstation.NewCfnMissionProfile(
 		construct,
 		jsii.String("SnppJpssDemodDecodeMissionProfile"),
-		&ground_station.CfnMissionProfileProps{
+		&groundstation.CfnMissionProfileProps{
 			Name: jsii.String("43013 JPSS1 Demod Decode to S3"),
 			ContactPrePassDurationSeconds: jsii.Number(120),
 			ContactPostPassDurationSeconds: jsii.Number(120),

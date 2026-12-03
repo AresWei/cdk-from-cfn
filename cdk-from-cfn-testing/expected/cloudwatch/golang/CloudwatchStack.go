@@ -26,10 +26,10 @@ func NewCloudwatchStack(scope constructs.Construct, id string, props *Cloudwatch
 	}
 	stack := cdk.NewStack(scope, &id, &sprops)
 
-	cloud_watch.NewCfnAlarm(
+	cloudwatch.NewCfnAlarm(
 		stack,
 		jsii.String("MyApi5xxErrorsAlarm"),
-		&cloud_watch.CfnAlarmProps{
+		&cloudwatch.CfnAlarmProps{
 			AlarmDescription: jsii.String("Example alarm"),
 			Namespace: jsii.String("AWS/ApiGateway"),
 			Dimensions: &[]interface{}{
