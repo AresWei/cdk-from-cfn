@@ -982,20 +982,9 @@ impl ConditionIr {
             Self::Ref(reference) if reference.is_parameter() => {
                 reference.emit_golang_value(context, output)?
             }
-            Self::Map(map, ..) => match context.mapping_types.get(map).copied() {
-                Some("*string") => {
-                    output.text("*");
-                    self.emit_golang(context, output, None)?;
-                }
-                Some("*bool" | "*float64" | "interface{}") => {
-                    context.insert_cfn_string();
-                    output.text(format!("{CFN_STRING}("));
-                    self.emit_golang(context, output, None)?;
-                    output.text(")");
-                }
-                // Lists can't be compared with a string.
-                _ => self.emit_golang(context, output, None)?,
-            },
+            Self::Map(map, ..) => emit_golang_lookup_value(context, output, map, |context| {
+                self.emit_golang(context, output, None)
+            })?,
             _ => {
                 output.text("*");
                 self.emit_golang(context, output, None)?;
@@ -1005,15 +994,58 @@ impl ConditionIr {
     }
 }
 
+/// Emits a synth-time lookup into the named mapping table, written by `lookup`,
+/// as a Go `string`, based on the type of the table's values.
+fn emit_golang_lookup_value(
+    context: &mut GoContext,
+    output: &CodeBuffer,
+    table: &str,
+    lookup: impl FnOnce(&mut GoContext) -> Result<(), Error>,
+) -> Result<(), Error> {
+    match context.mapping_types.get(table).copied() {
+        Some("*string") => {
+            output.text("*");
+            lookup(context)
+        }
+        Some("*bool" | "*float64" | "interface{}") => {
+            context.insert_cfn_string();
+            output.text(format!("{CFN_STRING}("));
+            lookup(context)?;
+            output.text(")");
+            Ok(())
+        }
+        // Lists can't be used as a string (CloudFormation doesn't allow them in Fn::Sub).
+        _ => lookup(context),
+    }
+}
+
 impl ResourceIr {
-    /// Emits a key of a synth-time `Fn::FindInMap` as a Go `string`. Only
-    /// literal strings and parameters are looked up at synth time (see
-    /// `ResourceIr::is_deploy_time_lookup`).
+    /// Emits this value as a Go `string`: a key of a synth-time `Fn::FindInMap`
+    /// (only literal strings and parameters, see
+    /// `ResourceIr::is_deploy_time_lookup`), or a value substituted by
+    /// `Fn::Sub` or used as a `Fn::Cidr` mask.
     fn emit_golang_value(&self, context: &mut GoContext, output: &CodeBuffer) -> Result<(), Error> {
         match self {
             Self::String(text) => output.text(go_string(text)),
             Self::Ref(reference) if reference.is_parameter() => {
                 reference.emit_golang_value(context, output)?
+            }
+            Self::Map(table, tlk, slk) if !ResourceIr::is_deploy_time_lookup(tlk, slk) => {
+                emit_golang_lookup_value(context, output, table, |context| {
+                    self.emit_golang(context, output, None)
+                })?
+            }
+            Self::Select(idx, list) if matches!(list.as_ref(), Self::Array(..)) => {
+                if let Self::Array(_, items) = list.as_ref() {
+                    items[*idx].emit_golang_value(context, output)?;
+                }
+            }
+            // ifCondition returns the type of its branches, which isn't always *string.
+            Self::If(..) => {
+                context.insert_cfn_string();
+                output.text(format!("{CFN_STRING}("));
+                self.emit_golang(context, output, None)?;
+                output.text(")");
             }
             _ => {
                 output.text("*");
@@ -1188,10 +1220,9 @@ impl GolangEmitter for ResourceIr {
                         output.text(format!("jsii.String({})", go_string(mask)));
                     }
                     mask => {
-                        context.import_fmt();
-                        output.text("jsii.String(fmt.Sprintf(\"%v\", ");
-                        mask.emit_golang(context, output, None)?;
-                        output.text("))");
+                        output.text("jsii.String(");
+                        mask.emit_golang_value(context, output)?;
+                        output.text(")");
                     }
                 }
                 output.text(")");
@@ -1293,7 +1324,7 @@ impl GolangEmitter for ResourceIr {
                         | ResourceIr::String(_) => {}
                         part => {
                             output.text(", ");
-                            part.emit_golang(context, output, None)?;
+                            part.emit_golang_value(context, output)?;
                         }
                     }
                 }

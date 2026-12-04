@@ -717,3 +717,116 @@ fn test_special_characters_in_template_strings() {
         assert!(code.contains(expected), "missing {expected:?} in:\n{code}");
     }
 }
+
+const SUB_AND_CIDR_VALUES_TEMPLATE: &str = r#"{
+    "Parameters": {
+        "Stage": { "Type": "String" },
+        "SubnetBits": { "Type": "Number" },
+        "VpcIdParam": { "Type": "AWS::EC2::VPC::Id" },
+        "OtherVpcIdParam": { "Type": "AWS::EC2::VPC::Id" },
+        "ProdSubnetBits": { "Type": "Number" }
+    },
+    "Mappings": {
+        "Names": { "Prod": { "Suffix": "p" } },
+        "Ports": { "Prod": { "Http": 8080 } }
+    },
+    "Conditions": {
+        "IsProd": { "Fn::Equals": [{ "Ref": "Stage" }, "prod"] }
+    },
+    "Resources": {
+        "Vpc": {
+            "Type": "AWS::EC2::VPC",
+            "Properties": { "CidrBlock": "10.0.0.0/16" }
+        },
+        "Subnet": {
+            "Type": "AWS::EC2::Subnet",
+            "Properties": {
+                "VpcId": { "Ref": "Vpc" },
+                "CidrBlock": { "Fn::Select": [0, { "Fn::Cidr": ["10.0.0.0/16", 2, { "Ref": "SubnetBits" }] }] }
+            }
+        },
+        "OtherSubnet": {
+            "Type": "AWS::EC2::Subnet",
+            "Properties": {
+                "VpcId": { "Ref": "Vpc" },
+                "CidrBlock": {
+                    "Fn::Select": [0, {
+                        "Fn::Cidr": [
+                            "10.0.0.0/16",
+                            2,
+                            { "Fn::If": ["IsProd", { "Ref": "ProdSubnetBits" }, { "Ref": "SubnetBits" }] }
+                        ]
+                    }]
+                }
+            }
+        },
+        "Bucket": {
+            "Type": "AWS::S3::Bucket",
+            "Properties": {
+                "BucketName": { "Fn::Sub": "${AWS::StackName}-${Stage}-${Vpc}-${SubnetBits}-${VpcIdParam}" },
+                "Tags": [
+                    {
+                        "Key": "Env",
+                        "Value": {
+                            "Fn::Sub": [
+                                "env-${Env}",
+                                { "Env": { "Fn::If": ["IsProd", "prod", { "Ref": "Stage" }] } }
+                            ]
+                        }
+                    },
+                    {
+                        "Key": "Vpc",
+                        "Value": {
+                            "Fn::Sub": [
+                                "${IfVpc}/${SelectVpc}",
+                                {
+                                    "IfVpc": { "Fn::If": ["IsProd", { "Ref": "VpcIdParam" }, { "Ref": "OtherVpcIdParam" }] },
+                                    "SelectVpc": { "Fn::Select": [0, [{ "Ref": "VpcIdParam" }]] }
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "Key": "Lookup",
+                        "Value": {
+                            "Fn::Sub": [
+                                "${Suffix}:${Port}:${Regional}",
+                                {
+                                    "Suffix": { "Fn::FindInMap": ["Names", "Prod", "Suffix"] },
+                                    "Port": { "Fn::FindInMap": ["Ports", "Prod", "Http"] },
+                                    "Regional": { "Fn::FindInMap": ["Names", { "Ref": "AWS::Region" }, "Suffix"] }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}"#;
+
+#[test]
+fn test_sub_and_cidr_pass_values_as_strings() {
+    let cfn: CloudformationParseTree = serde_json::from_str(SUB_AND_CIDR_VALUES_TEMPLATE).unwrap();
+    let ir = CloudformationProgramIr::from(cfn, Schema::builtin()).unwrap();
+
+    let mut output = Vec::new();
+    ir.synthesize("go", &mut output, "TestStack", ClassType::Stack)
+        .unwrap();
+    let code = String::from_utf8(output).unwrap();
+
+    for expected in [
+        // *string values are dereferenced, other parameter types go through cfnString
+        r#"fmt.Sprintf("%v-%v-%v-%v-%v", *stack.StackName(), *props.Stage, *vpc.Ref(), cfnString(props.SubnetBits), cfnString(props.VpcIdParam))"#,
+        // ifCondition returns the type of its branches
+        r#"fmt.Sprintf("env-%v", cfnString(ifCondition("#,
+        r#"fmt.Sprintf("%v/%v", cfnString(ifCondition("#,
+        ")), cfnString(props.VpcIdParam))),",
+        "jsii.Number(2), jsii.String(cfnString(ifCondition(",
+        r#"fmt.Sprintf("%v:%v:%v", *names["Prod"]["Suffix"], cfnString(ports["Prod"]["Http"]), *namesCfnMapping.FindInMap("#,
+        r#"jsii.String(cfnString(props.SubnetBits))"#,
+        "func cfnString(value interface{}) string {",
+    ] {
+        assert!(code.contains(expected), "missing {expected:?} in:\n{code}");
+    }
+}
